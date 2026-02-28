@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Beerstream — Hallo Televisie</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    * { font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; }
+    body { background: #0a0a0a; color: #fff; }
+
+    .hide-scrollbar::-webkit-scrollbar { display: none; }
+    .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .hero-overlay {
+      background:
+        linear-gradient(to top, rgba(10,10,10,1) 0%, rgba(10,10,10,0.35) 45%, rgba(10,10,10,0.0) 70%),
+        linear-gradient(to right, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.2) 55%, rgba(0,0,0,0.0) 78%);
+    }
+
+    .card {
+      transition: transform .25s ease, box-shadow .25s ease;
+      will-change: transform;
+    }
+    .card:hover { transform: scale(1.045); z-index: 30; box-shadow: 0 18px 40px rgba(0,0,0,0.55); }
+
+    .media-wrap {
+      position: relative;
+      overflow: hidden;
+      border-radius: 0.5rem;
+      background: #111;
+    }
+    .media-img, .media-vid {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .media-vid {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .18s ease;
+    }
+    .media-wrap.is-playing .media-vid { opacity: 1; pointer-events: auto; }
+    .media-wrap.is-playing .media-img { opacity: 0; }
+
+    .line-clamp-3 {
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Modal */
+    .modal-backdrop { background: rgba(0,0,0,0.82); backdrop-filter: blur(6px); }
+    .kbd {
+      border: 1px solid rgba(255,255,255,0.18);
+      border-bottom-color: rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      padding: 2px 8px;
+      border-radius: 8px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.85);
+    }
+  </style>
+</head>
+
+<body class="overflow-x-hidden">
+
+  <!-- HEADER -->
+  <header id="header" class="fixed top-0 left-0 right-0 z-50 transition-all duration-300 bg-transparent">
+    <div class="px-4 md:px-10 py-4 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-8">
+        <a href="#home" class="text-2xl md:text-3xl font-black tracking-tight select-none">
+          <span style="color:#F7C600;">Beer</span><span style="color:#1E90FF;">stream</span>
+        </a>
+
+        <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-gray-300">
+          <a class="hover:text-white transition-colors" href="#home">Home</a>
+          <a class="hover:text-white transition-colors" href="#programma">Programma</a>
+          <a class="hover:text-white transition-colors" href="#kaskrakers">Kaskrakers</a>
+          <a class="hover:text-white transition-colors" href="#originals">Beerstream Originals</a>
+          <a class="hover:text-white transition-colors" href="#sponsors">Sponsors</a>
+          <button id="myListBtn" class="hover:text-white transition-colors" type="button">Mijn lijst</button>
+        </nav>
+      </div>
+
+      <div class="flex items-center gap-3 md:gap-4">
+        <!-- Search -->
+        <div class="hidden md:flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-3 py-2">
+          <i data-lucide="search" class="w-4 h-4 text-gray-300"></i>
+          <input id="searchInput" type="text" placeholder="Zoeken…" class="bg-transparent outline-none text-sm text-white placeholder:text-gray-400 w-56" />
+          <span class="kbd hidden xl:inline">Ctrl K</span>
+        </div>
+
+        <button id="mobileSearchBtn" class="md:hidden hover:text-gray-300" title="Zoeken">
+          <i data-lucide="search" class="w-6 h-6"></i>
+        </button>
+
+        <button id="openListBtn" class="hover:text-gray-300" title="Mijn lijst">
+          <i data-lucide="bookmark" class="w-6 h-6"></i>
+        </button>
+
+        <!-- D1) Geluid-toggle -->
+        <button id="soundToggleBtn" class="hover:text-gray-300" title="Geluid aan/uit">
+          <i id="soundIcon" data-lucide="volume-x" class="w-6 h-6"></i>
+        </button>
+
+        <button id="mobileMenuBtn" class="lg:hidden hover:text-gray-300" title="Menu">
+          <i data-lucide="menu" class="w-7 h-7"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- MOBILE MENU -->
+    <div id="mobileMenu" class="hidden lg:hidden border-t border-white/10 bg-[#0a0a0a]">
+      <div class="px-4 py-4 flex flex-col gap-3 text-sm font-medium text-gray-300">
+        <a class="hover:text-white" href="#home">Home</a>
+        <a class="hover:text-white" href="#programma">Programma</a>
+        <a class="hover:text-white" href="#kaskrakers">Kaskrakers</a>
+        <a class="hover:text-white" href="#originals">Beerstream Originals</a>
+        <a class="hover:text-white" href="#sponsors">Sponsors</a>
+        <button id="myListBtnMobile" class="text-left hover:text-white" type="button">Mijn lijst</button>
+
+        <div class="mt-2 flex items-center gap-2 bg-white/5 border border-white/10 rounded-full px-3 py-2">
+          <i data-lucide="search" class="w-4 h-4 text-gray-300"></i>
+          <input id="searchInputMobile" type="text" placeholder="Zoeken…" class="bg-transparent outline-none text-sm text-white placeholder:text-gray-400 w-full" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section id="home" class="relative h-[88vh] w-full overflow-hidden">
+    <div id="heroMedia" class="absolute inset-0">
+      <!-- image + video injected by JS -->
+    </div>
+    <div class="hero-overlay absolute inset-0"></div>
+
+    <div class="relative h-full flex items-end pb-24 px-4 md:px-10 max-w-7xl">
+      <div class="max-w-2xl space-y-6">
+        <div class="flex items-center gap-2 text-gray-300 text-sm font-medium">
+          <span class="font-bold" style="color:#F7C600;">LENTECONCERT</span>
+          <span>•</span>
+          <span>Live</span>
+          <span>•</span>
+          <span class="px-2 py-0.5 border border-gray-500 rounded text-xs">4K ULTRA HD</span>
+        </div>
+
+        <h1 class="text-4xl md:text-6xl lg:text-7xl font-black leading-tight drop-shadow-[0_2px_20px_rgba(0,0,0,0.65)]">
+          HALLO TELEVISIE!
+        </h1>
+
+        <p class="text-base md:text-lg text-gray-200 drop-shadow-[0_2px_18px_rgba(0,0,0,0.75)]">
+          Koninklijke Harmonie Sint Hilarius Bierbeek presenteert deze spetterende liveshow. Een concertprogramma vol herkenbare TV-werelden. Onder leiding van dirigent Georges Moreau.
+        </p>
+
+        <div class="flex items-center gap-4 pt-2">
+          <button id="heroPlayBtn" class="bg-white text-black px-6 py-3 md:px-8 md:py-4 rounded font-bold flex items-center gap-2 hover:bg-gray-200 transition-all transform hover:scale-105">
+            <i data-lucide="play" class="w-5 h-5 fill-current"></i>
+            Afspelen
+          </button>
+
+          <button id="heroInfoBtn" class="bg-white/10 border border-white/15 backdrop-blur-sm text-white px-6 py-3 md:px-8 md:py-4 rounded font-bold flex items-center gap-2 hover:bg-white/15 transition-all">
+            <i data-lucide="info" class="w-5 h-5"></i>
+            Meer info
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="absolute bottom-24 right-4 md:right-10 border-l-4 border-blue-500 bg-black/35 backdrop-blur-sm px-3 py-1">
+      <span class="text-sm font-bold">16+</span>
+    </div>
+  </section>
+
+  <!-- CONTENT -->
+  <main class="relative z-10 -mt-24 space-y-12 pb-24">
+
+    <!-- PROGRAMMA -->
+    <section id="programma" class="px-4 md:px-10">
+      <div class="flex items-center justify-between gap-4 mb-4">
+        <h2 class="text-lg md:text-xl font-bold flex items-center gap-2">
+          Programma
+          <i data-lucide="tv" class="w-5 h-5" style="color:#1E90FF;"></i>
+        </h2>
+        <p class="text-sm text-gray-400 hidden md:block">Hover = video • Klik = info</p>
+      </div>
+      <div class="relative group">
+        <button class="nav-left absolute left-0 top-0 bottom-0 w-12 bg-black/45 hover:bg-black/75 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <i data-lucide="chevron-left" class="w-8 h-8"></i>
+        </button>
+
+        <div id="row-programma" class="flex gap-4 overflow-x-auto hide-scrollbar scroll-smooth py-4 px-1"></div>
+
+        <button class="nav-right absolute right-0 top-0 bottom-0 w-12 bg-black/45 hover:bg-black/75 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <i data-lucide="chevron-right" class="w-8 h-8"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- KASKRAKERS -->
+    <section id="kaskrakers" class="px-4 md:px-10">
+      <div class="flex items-center justify-between gap-4 mb-4">
+        <h2 class="text-lg md:text-xl font-bold flex items-center gap-2">
+          Kaskrakers
+          <i data-lucide="flame" class="w-5 h-5" style="color:#F7C600;"></i>
+        </h2>
+        <p class="text-sm text-gray-400 hidden md:block">Fictieve series • Hover = video • Klik = info</p>
+      </div>
+      <div class="relative group">
+        <button class="nav-left absolute left-0 top-0 bottom-0 w-12 bg-black/45 hover:bg-black/75 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <i data-lucide="chevron-left" class="w-8 h-8"></i>
+        </button>
+
+        <div id="row-kaskrakers" class="flex gap-4 overflow-x-auto hide-scrollbar scroll-smooth py-4 px-1"></div>
+
+        <button class="nav-right absolute right-0 top-0 bottom-0 w-12 bg-black/45 hover:bg-black/75 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <i data-lucide="chevron-right" class="w-8 h-8"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- ORIGINALS -->
+    <section id="originals" class="px-4 md:px-10">
+      <div class="flex items-center justify-between gap-4 mb-4">
+        <h2 class="text-lg md:text-xl font-bold flex items-center gap-2">
+          Beerstream Originals
+          <span class="text-xs px-2 py-1 rounded-full border border-white/15 bg-white/5" style="color:#1E90FF;">Harmonie-cast</span>
+        </h2>
+        <p class="text-sm text-gray-400 hidden md:block">Hover = video • Klik = info</p>
+      </div>
+      <div class="relative group">
+        <button class="nav-left absolute left-0 top-0 bottom-0 w-12 bg-black/45 hover:bg-black/75 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <i data-lucide="chevron-left" class="w-8 h-8"></i>
+        </button>
+
+        <div id="row-originals" class="flex gap-4 overflow-x-auto hide-scrollbar scroll-smooth py-4 px-1"></div>
+
+        <button class="nav-right absolute right-0 top-0 bottom-0 w-12 bg-black/45 hover:bg-black/75 z-20 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <i data-lucide="chevron-right" class="w-8 h-8"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- SPONSORS -->
+    <section id="sponsors" class="px-4 md:px-10">
+      <div class="flex items-center justify-between gap-4 mb-4">
+        <h2 class="text-lg md:text-xl font-bold flex items-center gap-2">
+          Sponsors
+          <i data-lucide="handshake" class="w-5 h-5 text-green-400"></i>
+        </h2>
+        <p class="text-sm text-gray-400 hidden md:block">Hover = video • Klik = info</p>
+      </div>
+
+      <!-- A) Sponsors groter maken (HTML) -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6" id="sponsorGrid"></div>
+    </section>
+
+    <footer class="px-4 md:px-10 pt-8 text-gray-500 text-sm border-t border-white/10">
+      <div class="max-w-6xl">
+        <p class="mb-2">&copy; <span id="yearNow"></span> Beerstream (intern gebruik) — HALLO TELEVISIE!</p>
+        <p class="text-xs text-gray-600">Tip: Als video’s zwart blijven bij hover, open de pagina via Chrome/Edge en klik één keer op de pagina (autoplay-policy).</p>
+      </div>
+    </footer>
+  </main>
+
+  <!-- MODAL -->
+  <div id="modal" class="fixed inset-0 z-[80] hidden">
+    <div id="modalBackdrop" class="absolute inset-0 modal-backdrop"></div>
+
+    <!-- ✅ MODAL GROTER + MEDIA HOOGER zodat video volledig past -->
+    <div class="absolute top-1/2 left-1/2 w-[94vw] max-w-5xl -translate-x-1/2 -translate-y-1/2 bg-[#121212] border border-white/10 rounded-xl overflow-hidden shadow-2xl">
+      <div class="relative">
+        <!-- ✅ hogere header/media-zone -->
+        <div class="relative h-72 md:h-[26rem] bg-black">
+          <img id="modalImg" class="absolute inset-0 w-full h-full object-cover opacity-45" alt="">
+          <video id="modalVideo" class="absolute inset-0 w-full h-full object-cover" muted playsinline loop></video>
+
+          <div class="absolute inset-0 hero-overlay"></div>
+
+          <button id="modalClose" class="absolute top-3 right-3 bg-black/55 border border-white/10 rounded-full p-2 hover:bg-black/75 transition-colors" title="Sluiten">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+
+          <div class="absolute bottom-5 left-5 right-5">
+            <h3 id="modalTitle" class="text-2xl md:text-3xl font-black drop-shadow-[0_2px_18px_rgba(0,0,0,0.85)]"></h3>
+            <div class="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-200">
+              <span id="modalTag" class="px-2 py-0.5 rounded-full border border-white/15 bg-white/5"></span>
+              <span class="text-gray-400">•</span>
+              <span id="modalSub"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="p-5 md:p-6 space-y-4">
+          <div class="flex flex-wrap gap-2 items-center">
+            <button id="modalPlay" class="bg-white text-black px-5 py-2 rounded font-bold flex items-center gap-2 hover:bg-gray-200">
+              <i data-lucide="play" class="w-4 h-4 fill-current"></i>
+              Afspelen
+            </button>
+
+            <button id="modalList" class="border border-white/25 px-4 py-2 rounded font-semibold hover:border-white transition-colors flex items-center gap-2">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+              <span id="modalListTxt">Mijn lijst</span>
+            </button>
+          </div>
+
+          <p id="modalDesc" class="text-gray-200 leading-relaxed whitespace-pre-line"></p>
+
+          <div class="grid md:grid-cols-2 gap-3 text-sm">
+            <div class="text-gray-300"><span class="text-gray-500">Cast:</span> <span id="modalCast"></span></div>
+            <div class="text-gray-300"><span class="text-gray-500">Genre:</span> <span id="modalGenre"></span></div>
+          </div>
+
+          <div class="pt-1">
+            <p class="text-xs text-gray-500">Esc = sluiten • Enter = afspelen</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* =========================================================
+   1) CONFIG — hier pas je later alles snel aan (namen, etc.)
+   ========================================================= */
+
+const IMG_EXT = ".png";   // als je .jpg hebt: zet dit op ".jpg"
+const VID_EXT = ".mp4";
+
+// Helpers voor pad
+const img = (folder, name) => `assets/${folder}/${name}${IMG_EXT}`;
+const vid = (folder, name) => `assets/${folder}/${name}${VID_EXT}`;
+
+// HERO
+const HERO = {
+  folder: "hero",
+  image: "heroharmonie",
+  video: "heroharmoniefilm",
+  title: "HALLO TELEVISIE!",
+  tag: "Lenteconcert • Live",
+  sub: "Koninklijke Harmonie Sint Hilarius Bierbeek",
+  desc: "Koninklijke Harmonie Sint Hilarius Bierbeek presenteert deze spetterende liveshow. Een concertprogramma vol herkenbare TV-werelden. Onder leiding van dirigent Georges Moreau.",
+  cast: "Koninklijke Harmonie Sint Hilarius Bierbeek",
+  genre: "Live concert / TV-werelden"
+};
+
+// PROGRAMMA
+const PROGRAMMA = [
+  {
+    id: "zarathustra",
+    folder: "programma",
+    title: "Also Sprach Zarathustra",
+    tag: "Programma",
+    sub: "Richard Strauss — arr. R. Seifert-Kressbronn",
+    genre: "Symfonisch gedicht",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de iconische openingsscène uit 2001: A Space Odyssey. Zodra de koperfanfare klinkt, zie je de zon opkomen achter de aarde. Groots, mysterieus en tijdloos.
+
+Het muziekwerk:
+Strauss componeerde dit symfonisch gedicht in 1896, geïnspireerd door Nietzsche. De monumentale opening groeide uit tot een van de krachtigste muzikale startsignalen ooit geschreven. Pure grandeur, gedragen door massief koper en spanning van de eerste tot de laatste noot.`
+  },
+  {
+    id: "televisionshowcase",
+    folder: "programma",
+    title: "Television Showcase",
+    tag: "Programma",
+    sub: "The A-Team — Miami Vice — The Muppet Show • arr. Jan van Kraeydonck",
+    genre: "TV-medley",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: drie totaal verschillende tv-werelden uit de jaren ’80: explosieve actie, neonmisdaad en absurde poppenhumor.
+
+Het muziekwerk:
+Deze medley bundelt drie iconische intro’s in één energiek geheel. Strakke ritmes, herkenbare melodieën en een flinke dosis nostalgie. Een muzikale tijdmachine naar het televisietijdperk van schoudervullingen en synthesizers.`
+  },
+  {
+    id: "cartoonmedley",
+    folder: "programma",
+    title: "Cartoon Medley",
+    tag: "Programma",
+    sub: "arr. John Glenesk Mortimer",
+    genre: "Medley",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de klassieke tekenfilms die generaties kinderen – én volwassenen – op zaterdagochtend aan het scherm kluisterden.
+
+Het muziekwerk:
+Een snelle aaneenschakeling van cartoonklassiekers vol humor en karakter. Speels, technisch uitdagend en constant in beweging. Herkenning volgt elkaar razendsnel op, met een knipoog in elke maat.`
+  },
+  {
+    id: "windkracht10",
+    folder: "programma",
+    title: "Windkracht 10",
+    tag: "Programma",
+    sub: "Fonny De Wulf — arr. W. Belaen",
+    genre: "TV-thema",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de Vlaamse actieserie over reddingsoperaties van de luchtmacht boven de Noordzee. Storm, kameraadschap en spanning.
+
+Het muziekwerk:
+Krachtige ritmes en brede melodieën schilderen een muzikaal beeld van dreigende wolken en heldhaftige interventies. Dramatisch zonder overdreven bombast. Muziek die de wind voelbaar maakt.`
+  },
+  {
+    id: "loveandmarriage",
+    folder: "programma",
+    title: "Love and Marriage",
+    tag: "Programma",
+    sub: "Jan Van Heusen — arr. Georges Moreau",
+    genre: "Swing / TV-intro",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de intro van de sitcom Married… with Children, waarin het perfecte huwelijksplaatje genadeloos wordt gerelativeerd.
+
+Het muziekwerk:
+Oorspronkelijk een swingend lied uit de jaren ’50. Licht en charmant aan de oppervlakte, maar door de televisiereeks kreeg het een ironische ondertoon. Een melodie die tegelijk vrolijk en sarcastisch kan klinken.`
+  },
+  {
+    id: "circleofsmiles",
+    folder: "programma",
+    title: "Circles of Smiles",
+    tag: "Programma",
+    sub: "Theme from Baantjer — Jurre Haanstra • arr. Leo Simons",
+    genre: "Detective thema",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de langlopende Nederlandse detectiveserie rond rechercheur De Cock in Amsterdam.
+
+Het muziekwerk:
+Een herkenbaar en sfeervol thema met een subtiele spanning. De melodie ademt rust, maar onder de oppervlakte voel je het mysterie. Ingetogen en karaktervol, zonder overdaad.`
+  },
+  {
+    id: "mrbean",
+    folder: "programma",
+    title: "Mr Bean Theme — “Ecce Homo Qui Est Faba”",
+    tag: "Programma",
+    sub: "Howard Goodall — arr. Bruce Fraser",
+    genre: "Komedie thema",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de Britse komedieserie waarin een stuntelende einzelgänger zichzelf voortdurend in absurdistische situaties werkt.
+
+Het muziekwerk:
+Een plechtige, bijna kerkelijke kooropening in het Latijn, gevolgd door speelse orkestklanken. Hoogdravend en tegelijk komisch. De muziek neemt zichzelf ernstig – net zoals het hoofdpersonage dat nooit doet.`
+  },
+  {
+    id: "bellaciao",
+    folder: "programma",
+    title: "Bella Ciao",
+    tag: "Programma",
+    sub: "arr. Henk Ummels",
+    genre: "Verzetlied / TV-hit",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de wereldwijde hitserie La Casa de Papel, waarin het lied uitgroeit tot symbool van verzet.
+
+Het muziekwerk:
+Oorspronkelijk een Italiaans partizanenlied. Eenvoudige melodie, sterke emotionele lading. In harmonie-uitvoering groeit het uit tot een collectief moment: krachtig, meeslepend en herkenbaar vanaf de eerste tonen.`
+  },
+  {
+    id: "policeacademy",
+    folder: "programma",
+    title: "Police Academy",
+    tag: "Programma",
+    sub: "Robert Folk — arr. Steven Verhaert",
+    genre: "Film thema",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de komische filmreeks waarin een groep onwaarschijnlijke rekruten politieagent wordt.
+
+Het muziekwerk:
+Een lichtvoetig en ritmisch thema dat balanceert tussen heroïek en parodie. Vrolijk, energiek en rechttoe rechtaan. Muziek met een glimlach, maar strak uitgevoerd.`
+  },
+  {
+    id: "bandofbrothers",
+    folder: "programma",
+    title: "Band of Brothers",
+    tag: "Programma",
+    sub: "Michael Kamen — arr. Jerry Brubaker",
+    genre: "Miniserie thema",
+    cast: "Harmonieorkest",
+    desc:
+`Bekend van: de indringende miniserie over een Amerikaanse para-eenheid tijdens de Tweede Wereldoorlog.
+
+Het muziekwerk:
+Ingetogen, plechtig en emotioneel geladen. Het thema straalt broederlijkheid, opoffering en verlies uit. Geen spektakel, maar intensiteit en diepgang. Muziek die blijft hangen, lang nadat de laatste noot heeft geklonken.`
+  }
+];
+
+// KASKRAKERS (fictief)
+const KASKRAKERS = [
+  {
+    id: "eufimismehorizontaal",
+    folder: "kaskrakers",
+    title: "EUFEMISME OF EUPHONIUMS?",
+    tag: "Kaskraker",
+    sub: "Het ware verhaal",
+    genre: "Mockumentary / Muzikaal drama",
+    cast: "De meest onderschatte sectie",
+    desc:
+`Ze zitten altijd tweede rij links. Nooit te luid. Nooit te zacht. Maar wat als “bescheiden ondersteuning” eigenlijk pure macht is?
+
+De serie:
+Deze satirische docureeks duikt in het leven van de meest onderschatte sectie van het orkest. Tussen stemmingen, zetelwissels en subtiele strijd om solo’s ontvouwt zich een verhaal over identiteit, klankkleur en erkenning. Met interviews na de repetitie en verhitte discussies over balans in de harmonie.`
+  },
+  {
+    id: "fluitenhorizontaal",
+    folder: "kaskrakers",
+    title: "TRUE CRIME: DE FLUITENMOORD",
+    tag: "Kaskraker",
+    sub: "Een repetitieavond. Een ontbrekende sopraanlijn.",
+    genre: "True Crime / Repetitieruimte-thriller",
+    cast: "Verdachten: iedereen",
+    desc:
+`Een repetitieavond. Een ontbrekende sopraanlijn. Een piccolo die te veel weet.
+
+De serie:
+Wanneer een partij spoorloos verdwijnt vlak voor het concert, start een zenuwslopend onderzoek. Wie zat waar? Wie speelde te luid? En wie had baat bij een halve toon lager? Forensische analyse van speeksel op lessenaars en vingerafdrukken op partituren brengen de waarheid langzaam aan het licht.`
+  },
+  {
+    id: "hoornshorizontaal",
+    folder: "kaskrakers",
+    title: "HOORNS",
+    tag: "Kaskraker",
+    sub: "Dark Fantasy / Sectiedrama",
+    genre: "Dark Fantasy / Sectiedrama",
+    cast: "De sectie die in blikken spreekt",
+    desc:
+`Diep in het bos van de lage koperblazers weerklinkt een oerkreet. Geen mens weet wie begonnen is. Iedereen speelt mee.
+
+De serie:
+Een mysterieuze reeks over een sectie die meer communiceert met blikken dan met woorden. In het halfduister van repetities en concertzalen groeit een kracht die alles kan dragen – of verwoesten. Donkere klank, trage spanningsopbouw en solo’s die aanvoelen als bezweringen.`
+  },
+  {
+    id: "impacthorizontaal",
+    folder: "kaskrakers",
+    title: "IMPACT",
+    tag: "Kaskraker",
+    sub: "Actie / Ritmische thriller",
+    genre: "Actie / Ritmische thriller",
+    cast: "Slagwerkers achteraan, chaos vooraan",
+    desc:
+`Eén tik van de stok. Eén inzet. En de hele harmonie volgt.
+
+De serie:
+In deze explosieve reeks draait alles om timing. De dirigent heft zijn baton – en wat volgt is een kettingreactie van klank en energie. We volgen de slagwerkers op de eerste rij achteraan, waar elke roffel het verschil maakt tussen chaos en perfect samenspel. Snel, intens en zonder genade voor wie te laat inzet.`
+  },
+  {
+    id: "klarenettenhorizontaal",
+    folder: "kaskrakers",
+    title: "DOCUMENTAIRE: KLARE NETTEN",
+    tag: "Kaskraker",
+    sub: "Harmonieus vissen naar noten",
+    genre: "Muzikale documentaire",
+    cast: "Het onzichtbare netwerk van stemmen",
+    desc:
+`Onder het oppervlak van elke partituur schuilt een web van lijnen, stemmen en tegenstemmen.
+
+De serie:
+Een poëtische blik op het onzichtbare netwerk binnen een harmonieorkest. Hoe vinden muzikanten elkaar? Hoe blijven ze in tempo terwijl iedereen anders zit? Met repetitiebeelden, close-ups van ademhaling en het eeuwige zoeken naar zuiverheid in een zee van klanken.`
+  },
+  {
+    id: "lowfrequencyhorizontaal",
+    folder: "kaskrakers",
+    title: "LOW FREQUENCY",
+    tag: "Kaskraker",
+    sub: "Psychologische klankthriller",
+    genre: "Psychologische klankthriller",
+    cast: "De fundamenten van het orkest",
+    desc:
+`Sommige tonen hoor je niet. Je voelt ze in je borstkas.
+
+De serie:
+Een intense reeks over de kracht van lage frequenties. We volgen de achterste rij – de fundamenten van het orkest. Terwijl bovenaan de melodieën schitteren, bouwt onderaan een spanning die alles draagt. Traag, dreigend en onmisbaar. Wie hier uitvalt, stort het hele bouwwerk in.`
+  },
+  {
+    id: "saxhorizontaal",
+    folder: "kaskrakers",
+    title: "SAX & THE FURIOUS",
+    tag: "Kaskraker",
+    sub: "Muzikale actie / Sectieoorlog",
+    genre: "Muzikale actie / Sectieoorlog",
+    cast: "Saxen die weigeren te fluisteren",
+    desc:
+`Ze zitten samen. Ze spelen luid. En ze houden zich niet in.
+
+De serie:
+In deze razendsnelle reeks volgen we een groep saxofonisten die weigeren “zachtjes te begeleiden”. Rivaliteit binnen de sectie, solo-duels tijdens repetities en geheime afspraken over wie wanneer recht mag staan. Flitsende solo’s, zinderende akkoorden en discussies over rieten die nooit eindigen.`
+  },
+  {
+    id: "trumpetshorizontaal",
+    folder: "kaskrakers",
+    title: "ATTACK OF THE TRUMPETS",
+    tag: "Kaskraker",
+    sub: "Blockbuster / Harmonie-epos",
+    genre: "Blockbuster / Harmonie-epos",
+    cast: "Hoge noten, hogere meningen",
+    desc:
+`Wanneer ze rechtstaan, weet iedereen: het is menens.
+
+De serie:
+Een groots opgezette saga over heroïsche inzetten, hoge noten en het eeuwige debat over volume. De trompetsectie neemt het voortouw in een strijd om dominantie binnen de harmonie. Bombastisch, spectaculair en altijd nét iets te luid volgens de rest van het orkest. Elke aflevering eindigt met een slotakkoord dat nog minuten blijft nazinderen.`
+  },
+  {
+    id: "harmonievanbierbeek",
+    folder: "kaskrakers",
+    title: "DE HARMONIE VAN BIERBEEK",
+    tag: "Special",
+    sub: "Stop-motion / Muzikale familieserie",
+    genre: "Stop-motion / Muzikale familieserie",
+    cast: "Miniatuurmuzikanten met max. drama",
+    desc:
+`150 jaar geschiedenis. Eén harmonie. En duizenden noten die nooit helemaal stilvallen.
+
+De serie:
+In deze warme, speelse stop-motionreeks komt de harmonie van Bierbeek tot leven in miniatuur. Instrumenten knipperen met hun ventielen, lessenaars schuiven stiekem van plaats en een dirigentenstok krijgt plots een eigen wil. Elke aflevering zoomt in op een ander hoofdstuk uit het rijke verleden: van dorpsfeesten en processies tot ambitieuze concertproducties en onvergetelijke repetitieavonden.
+
+Met oog voor detail – van krakende stoelen tot nerveus gestemde klarinetten – toont de reeks hoe een groep muzikanten generaties lang samen ademhaalt. Tussen humor en ontroering groeit één duidelijke rode draad: in 2027 nadert seizoen 150. En de vraag is niet óf ze klaar zijn… maar hoe groots ze het gaan aanpakken.`
+  }
+];
+
+// ORIGINALS (harmonie-cast)
+const ORIGINALS = [
+  {
+    id: "fluitenharmonie",
+    folder: "harmonie",
+    title: "FLUITEN",
+    tag: "Original",
+    sub: "De hoogste regionen",
+    genre: "Sectieportret",
+    cast: "Dwarsfluit: Evelien De Waelheyns, Lyandra Du Rochez, Sofie Heymans, Karin Struyf, Sonja Swijsen • Piccolo: Stijn Weygaerts",
+    desc:
+`De hoogste regionen van de harmonie worden gedragen door een klank die tegelijk licht als lucht en scherp als kristal kan zijn. De dwarsfluiten kleuren melodieën met elegantie en snelheid, terwijl de piccolo erboven zweeft als een fonkelende ster.`
+  },
+  {
+    id: "hobos",
+    folder: "harmonie",
+    title: "HOBO’S",
+    tag: "Original",
+    sub: "Warm en expressief",
+    genre: "Sectieportret",
+    cast: "Hobo: Hilde Struyf, Marie Versin • Althobo: Maaike Demia",
+    desc:
+`Warm, expressief en soms breekbaar. De hobo vertelt verhalen nog vóór er één noot volledig klinkt. Van melancholische solo’s tot intense orkestmomenten: dit is de stem die recht naar het hart gaat.`
+  },
+  {
+    id: "klarinetten",
+    folder: "harmonie",
+    title: "KLARINETTEN",
+    tag: "Original",
+    sub: "Pure dynamiek",
+    genre: "Sectieportret",
+    cast: "Klarinet: Tinne Cockx, Jona De Weerdt, Klaas Duron, Liesbeth Paulus, Lieve Reynaert, Bart Spiessens, Anneleen Van Gils, Jan Van den Eede, Elise Weygaerts • Altklarinet: Bert Christiaen • Basklarinet: Marlies Bruyninckx, Levi Salaets",
+    desc:
+`Flexibel, speels en verrassend veelzijdig. De klarinetten bewegen moeiteloos tussen zachte lyriek en virtuoze passages. Van de lichte sopraanklank tot de diepe basklarinet: dit is pure dynamiek in één familie.`
+  },
+  {
+    id: "saxofoons",
+    folder: "harmonie",
+    title: "SAXOFONEN",
+    tag: "Original",
+    sub: "Warm en filmisch",
+    genre: "Sectieportret",
+    cast: "Altsax: Janthe Bruyninckx, Miek Bruyninckx, Wannes Bruyninckx, Briek Herregods, Joris Valvekens • Tenorsax: Mieke Bornauw, Griet Lemmens • Baritonsax: Julien Geysens, Katrien Verboomen",
+    desc:
+`Warm, filmisch en met een vleugje flair. De saxen brengen kleur en karakter in elke partituur. Van lyrische altsax tot krachtige bariton: deze sectie geeft de harmonie haar herkenbare diepte en swing.`
+  },
+  {
+    id: "hoornsharmonie",
+    folder: "harmonie",
+    title: "HOORNS",
+    tag: "Original",
+    sub: "Nobel en heroïsch",
+    genre: "Sectieportret",
+    cast: "Thijs Boehme, Mirte Herregods, Maarten Eerdekens, Kobe Vandersmissen",
+    desc:
+`Rond, nobel en heroïsch. De hoorns verbinden hout en koper met een warme, majestueuze klank. Van zachte achtergrondkleur tot epische hoogtepunten: dit is de subtiele kracht van het orkest.`
+  },
+  {
+    id: "trompetten",
+    folder: "harmonie",
+    title: "TROMPETTEN",
+    tag: "Original",
+    sub: "Altijd met impact",
+    genre: "Sectieportret",
+    cast: "Simon Bekaert, Ivo De Waelheyns, Joris Vanhoecke, Michaël Vanhulst, Jasper Versin, Simon Weygaerts, Peter Cockelaere, Dirk Vanderhenst, Guido Laureys",
+    desc:
+`Helder, energiek en onmiskenbaar aanwezig. Wanneer de trompetten inzetten, weet iedereen dat er iets gebeurt. Ritmisch scherp, melodisch stralend en altijd met impact.`
+  },
+  {
+    id: "trombones",
+    folder: "harmonie",
+    title: "TROMBONES",
+    tag: "Original",
+    sub: "Motor in het middenregister",
+    genre: "Sectieportret",
+    cast: "Luc Bruyninckx, Kathy Cuppens, Justine Soete, Anne Verheyen, Ivo Versin, Andreas Weygaerts",
+    desc:
+`Krachtig, soepel en verrassend veelzijdig. De trombones zorgen voor diepte en drive, maar kunnen evengoed speels en lyrisch uit de hoek komen. Een onmisbare motor in het middenregister.`
+  },
+  {
+    id: "eufoniums",
+    folder: "harmonie",
+    title: "EUFONIUMS",
+    tag: "Original",
+    sub: "Warm en verbindend",
+    genre: "Sectieportret",
+    cast: "Dirk De Waelheyns, Cas Decoster, Jean-Paul Geysens, Guido Marivoet, Hans Stevens, Stijn Valvekens",
+    desc:
+`Zangerig, warm en verbindend. Het eufonium vormt de brug tussen melodie en fundament. Een klank die omarmt, draagt en het geheel samenhoudt.`
+  },
+  {
+    id: "bastubas",
+    folder: "harmonie",
+    title: "BASTUBA’S",
+    tag: "Original",
+    sub: "Het fundament",
+    genre: "Sectieportret",
+    cast: "Christophe Ancre, Marijs Boulogne, Stef Landzaat, Wouter Landzaat",
+    desc:
+`Diep, krachtig en onwrikbaar. De bastuba’s vormen het fundament waarop alles rust. Zonder hen geen stabiliteit, zonder hen geen grandeur.`
+  },
+  {
+    id: "slagwerk",
+    folder: "harmonie",
+    title: "SLAGWERK",
+    tag: "Original",
+    sub: "Het kloppend hart",
+    genre: "Sectieportret",
+    cast: "Cedric Hermans, Cedrik Pirard, Wannes Pelemans, Kamiel Vanhulst, Wout Versin, Tristan Salaets",
+    desc:
+`Ritme, energie en spektakel. Van subtiele accenten tot explosieve climaxen: het slagwerk stuurt, stuwt en verrast. Het kloppend hart van elke uitvoering.`
+  },
+  {
+    id: "dirigent",
+    folder: "harmonie",
+    title: "DE DIRIGENT",
+    tag: "Original",
+    sub: "De spil van alles",
+    genre: "Portret",
+    cast: "Georges Moreau",
+    desc:
+`Eén blik, één ademhaling, één inzet. De dirigent verbindt alle secties tot één geheel en bewaakt de spanningsboog van elke maat.`
+  }
+];
+
+// ✅ Sponsor-teksten (klik in modal)
+const SPONSOR_TEXT = {
+  feestfiets:
+`🚲 Feestfiets.be
+Zin in een onvergetelijke uitstap met vrienden, familie of collega's? Bij Feestfiets.be huur je de gezelligste partybikes voor elke gelegenheid. Trap samen plezier tegemoet en maak van jouw feestje, teambuilding of vrijgezellen een rijdend succes!`,
+  carrefour:
+`🛒 Carrefour Korbeek-Lo
+Dé hypermarkt waar je altijd terechtkan voor een enorm, veelzijdig en vers aanbod. Carrefour Korbeek-Lo staat niet alleen klaar voor al je dagelijkse boodschappen, maar toont ook een gigantisch warm hart voor het lokale verenigingsleven.`,
+  kulapro:
+`🔨 Kulapro (Bierbeek)
+Voor naadloze interieurafwerking en prachtig schrijnwerk op maat moet je bij Kulapro in Bierbeek zijn. Dit gedreven team combineert innovatie met puur vakmanschap. Van complexe kantoorinrichtingen tot de perfecte deuren en maatmeubels: zij leveren altijd hyperefficiënte topkwaliteit af.`,
+  grafisserie:
+`🎨 Grafisserie
+Op zoek naar creatief en professioneel grafisch ontwerp? Erika Vanhulst van Grafisserie uit de streek tovert elk idee om tot een visueel pareltje. Van unieke illustraties en kunstkaarten tot een ijzersterke lay-out: Grafisserie geeft jouw verhaal precies de vormgeving die het verdient.`,
+  stella:
+`🍻 Stella Artois
+De onbetwiste trots van Leuven en ver daarbuiten! Al generaties lang gebrouwen met passie, traditie en vakmanschap. Mede dankzij de steun van onze lokale wereldbrouwer kunnen we samen klinken op de allermooiste momenten. (Bier met liefde gebrouwen, drink je met verstand).`,
+  jes:
+`🏡 JES Vastgoed
+Sta je voor een nieuwe mijlpaal in je leven? JES Vastgoed (gelegen in de Hoogstraat in Bierbeek) is jouw vertrouwenspartner voor de verkoop of aankoop van een woning. Ze staan garant voor eerlijk advies zonder gladde verkooppraatjes, transparante communicatie en een écht persoonlijke aanpak die van jouw vastgoedverhaal een succesverhaal maakt.`
+};
+
+// SPONSORS (onderaan)
+const SPONSORS = [
+  { id:"carrefour", folder:"sponsors", name:"CARREFOUR KORBEEK-LO", video:"carrefourfilm" },
+  { id:"feestfiets", folder:"sponsors", name:"FEESTFIETS", video:"feestfietsfilm" },
+  { id:"grafisserie", folder:"sponsors", name:"GRAFISSERIE", video:"grafisseriefilm" }, <!-- ✅ image is grafisserie.png, video is grafisseriefilm.mp4 -->
+  { id:"jes", folder:"sponsors", name:"JES VASTGOED", video:"jesfilm" },
+  { id:"kulapro", folder:"sponsors", name:"KULAPRO", video:"kulaprofilm" },
+  { id:"stella", folder:"sponsors", name:"STELLA ARTOIS", video:"stellafilm" }
+];
+
+/* =========================================================
+   2) UI / LOGIC
+   ========================================================= */
+
+const $ = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+
+const STORAGE_KEY = "beerstream_mylist_v1";
+
+/* D2) SOUND HELPERS */
+const SOUND_KEY = "beerstream_sound_enabled_v1";
+let soundEnabled = (localStorage.getItem(SOUND_KEY) === "1");
+
+function setSoundEnabled(on){
+  soundEnabled = !!on;
+  localStorage.setItem(SOUND_KEY, soundEnabled ? "1" : "0");
+  const icon = document.getElementById("soundIcon");
+  if(icon){
+    icon.setAttribute("data-lucide", soundEnabled ? "volume-2" : "volume-x");
+    lucide.createIcons();
+  }
+}
+
+function applySoundToVideo(videoEl){
+  videoEl.muted = !soundEnabled;
+  videoEl.volume = 1.0;
+}
+
+function loadList(){ try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); } catch { return []; } }
+function saveList(list){ localStorage.setItem(STORAGE_KEY, JSON.stringify(list)); }
+function isInList(id){ return loadList().includes(id); }
+function toggleList(id){
+  const list = loadList();
+  const idx = list.indexOf(id);
+  if(idx>=0) list.splice(idx,1); else list.push(id);
+  saveList(list);
+  return list;
+}
+
+function setHeaderBg(){
+  const header = $("#header");
+  if(window.scrollY > 30){
+    header.classList.remove("bg-transparent");
+    header.classList.add("bg-[#0a0a0a]/90","backdrop-blur","border-b","border-white/10");
+  } else {
+    header.classList.add("bg-transparent");
+    header.classList.remove("bg-[#0a0a0a]/90","backdrop-blur","border-b","border-white/10");
+  }
+}
+
+function makeMediaCard({key, folder, imageName, videoName, title, tag}, aspect="16/9"){
+  const w = aspect==="16/9" ? "w-[260px] md:w-[300px]" : "w-[180px] md:w-[200px]";
+  const h = aspect==="16/9" ? "h-[146px] md:h-[170px]" : "h-[260px] md:h-[300px]";
+
+  const wrap = document.createElement("button");
+  wrap.type = "button";
+  wrap.className = `card ${w} flex-shrink-0 text-left`;
+
+  const mediaWrap = document.createElement("div");
+  mediaWrap.className = `media-wrap ${h} border border-white/10`;
+
+  const imgEl = document.createElement("img");
+  imgEl.className = "media-img";
+  imgEl.alt = title;
+  imgEl.src = img(folder, imageName);
+
+  const vidEl = document.createElement("video");
+  vidEl.className = "media-vid";
+  applySoundToVideo(vidEl);
+  vidEl.playsInline = true;
+  vidEl.loop = true;
+  vidEl.preload = "metadata";
+  vidEl.src = vid(folder, videoName);
+
+  mediaWrap.appendChild(imgEl);
+  mediaWrap.appendChild(vidEl);
+
+  const label = document.createElement("div");
+  label.className = "mt-2";
+  label.innerHTML = `
+    <div class="text-sm font-semibold text-white">${title}</div>
+    <div class="text-xs text-gray-400">${tag ?? ""}</div>
+  `;
+
+  wrap.appendChild(mediaWrap);
+  wrap.appendChild(label);
+
+  let hoverTimeout;
+  wrap.addEventListener("mouseenter", async () => {
+    clearTimeout(hoverTimeout);
+    hoverTimeout = setTimeout(async () => {
+      mediaWrap.classList.add("is-playing");
+      applySoundToVideo(vidEl);
+      try { await vidEl.play(); } catch(e) {}
+    }, 80);
+  });
+  wrap.addEventListener("mouseleave", () => {
+    clearTimeout(hoverTimeout);
+    mediaWrap.classList.remove("is-playing");
+    try { vidEl.pause(); vidEl.currentTime = 0; } catch(e) {}
+  });
+
+  return { wrap, mediaWrap, imgEl, vidEl };
+}
+
+// Modal
+let currentModalItem = null;
+
+function openModal(item){
+  currentModalItem = item;
+
+  $("#modalTitle").textContent = item.title;
+  $("#modalTag").textContent = item.tag || "";
+  $("#modalSub").textContent = item.sub || "";
+
+  // ✅ desc met line breaks zichtbaar (CSS staat op whitespace-pre-line)
+  $("#modalDesc").textContent = item.desc || "";
+  $("#modalCast").textContent = item.cast || "—";
+  $("#modalGenre").textContent = item.genre || "—";
+
+  const imgEl = $("#modalImg");
+  const vidEl = $("#modalVideo");
+
+  imgEl.src = img(item.folder, item.id);
+  imgEl.alt = item.title;
+
+  vidEl.src = vid(item.folder, item.id + "film");
+  if(item.videoNameOverride) vidEl.src = vid(item.folder, item.videoNameOverride);
+
+  applySoundToVideo(vidEl);
+
+  $("#modal").classList.remove("hidden");
+
+  setTimeout(async () => {
+    try { await vidEl.play(); } catch(e) {}
+  }, 80);
+
+  const inList = isInList(item.uniqueKey);
+  $("#modalListTxt").textContent = inList ? "Verwijderen" : "Mijn lijst";
+  $("#modalList i").setAttribute("data-lucide", inList ? "check" : "plus");
+  lucide.createIcons();
+}
+
+function closeModal(){
+  const vidEl = $("#modalVideo");
+  try { vidEl.pause(); vidEl.currentTime = 0; } catch(e) {}
+  $("#modal").classList.add("hidden");
+  currentModalItem = null;
+}
+
+function normalize(str){
+  return (str || "")
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function applySearchFilter(q){
+  const query = normalize(q);
+  const cards = $$(".js-item-card");
+  cards.forEach(card => {
+    const hay = normalize(card.getAttribute("data-search") || "");
+    card.style.display = (!query || hay.includes(query)) ? "" : "none";
+  });
+}
+
+function setupCarouselNav(sectionEl){
+  const left = $(".nav-left", sectionEl);
+  const right = $(".nav-right", sectionEl);
+  const row = sectionEl.querySelector(".hide-scrollbar") || $("div[id^='row-']", sectionEl);
+  if(!row) return;
+
+  left.addEventListener("click", () => row.scrollBy({left: -900, behavior: "smooth"}));
+  right.addEventListener("click", () => row.scrollBy({left: 900, behavior: "smooth"}));
+}
+
+function buildHero(){
+  const heroMedia = $("#heroMedia");
+
+  const wrap = document.createElement("div");
+  wrap.className = "w-full h-full relative";
+
+  const imgEl = document.createElement("img");
+  imgEl.src = img(HERO.folder, HERO.image);
+  imgEl.alt = "Hero";
+  imgEl.className = "w-full h-full object-cover";
+
+  const vidEl = document.createElement("video");
+  vidEl.src = vid(HERO.folder, HERO.video);
+  vidEl.className = "absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none transition-opacity duration-200";
+  applySoundToVideo(vidEl);
+  vidEl.playsInline = true;
+  vidEl.loop = true;
+  vidEl.preload = "metadata";
+
+  wrap.appendChild(imgEl);
+  wrap.appendChild(vidEl);
+  heroMedia.appendChild(wrap);
+
+  wrap.addEventListener("mouseenter", async () => {
+    vidEl.classList.remove("pointer-events-none");
+    vidEl.classList.add("opacity-100");
+    applySoundToVideo(vidEl);
+    try { await vidEl.play(); } catch(e) {}
+  });
+  wrap.addEventListener("mouseleave", () => {
+    vidEl.classList.add("pointer-events-none");
+    vidEl.classList.remove("opacity-100");
+    try { vidEl.pause(); vidEl.currentTime = 0; } catch(e) {}
+  });
+
+  $("#heroPlayBtn").addEventListener("click", () => {
+    openModal({
+      uniqueKey: "hero",
+      id: HERO.video,
+      folder: HERO.folder,
+      title: HERO.title,
+      tag: HERO.tag,
+      sub: HERO.sub,
+      genre: HERO.genre,
+      cast: HERO.cast,
+      desc: HERO.desc,
+      videoNameOverride: HERO.video
+    });
+    $("#modalImg").src = img(HERO.folder, HERO.image);
+  });
+
+  $("#heroInfoBtn").addEventListener("click", () => {
+    $("#heroPlayBtn").click();
+  });
+}
+
+function buildRows(){
+  const rowP = $("#row-programma");
+  PROGRAMMA.forEach(item => {
+    const uniqueKey = `programma:${item.id}`;
+    const { wrap } = makeMediaCard({
+      key: uniqueKey,
+      folder: "programma",
+      imageName: item.id,
+      videoName: item.id + "film",
+      title: item.title,
+      tag: item.sub
+    }, "16/9");
+
+    wrap.classList.add("js-item-card");
+    wrap.setAttribute("data-search", `${item.title} ${item.sub} ${item.genre} ${item.desc}`);
+    wrap.addEventListener("click", () => openModal({ ...item, uniqueKey }));
+
+    rowP.appendChild(wrap);
+  });
+
+  const rowK = $("#row-kaskrakers");
+  KASKRAKERS.forEach(item => {
+    const uniqueKey = `kaskrakers:${item.id}`;
+    const { wrap } = makeMediaCard({
+      key: uniqueKey,
+      folder: "kaskrakers",
+      imageName: item.id,
+      videoName: item.id.includes("harmonievanbierbeek") ? "harmonievanbierbeekfilm" : (
+        item.id === "eufimismehorizontaal" ? "eufimismefilm" :
+        item.id === "fluitenhorizontaal" ? "fluitenfilm" :
+        item.id === "hoornshorizontaal" ? "hoornsfilm" :
+        item.id === "impacthorizontaal" ? "impactfilm" :
+        item.id === "klarenettenhorizontaal" ? "klarenettenfilm" :
+        item.id === "lowfrequencyhorizontaal" ? "lowfrequencyfilm" :
+        item.id === "saxhorizontaal" ? "saxfilm" :
+        item.id === "trumpetshorizontaal" ? "trumpetsfilm" :
+        item.id + "film"
+      ),
+      title: item.title,
+      tag: item.genre
+    }, "16/9");
+
+    wrap.classList.add("js-item-card");
+    wrap.setAttribute("data-search", `${item.title} ${item.sub} ${item.genre} ${item.desc}`);
+
+    wrap.addEventListener("click", () => {
+      const videoNameOverride =
+        item.id.includes("harmonievanbierbeek") ? "harmonievanbierbeekfilm" :
+        item.id === "eufimismehorizontaal" ? "eufimismefilm" :
+        item.id === "fluitenhorizontaal" ? "fluitenfilm" :
+        item.id === "hoornshorizontaal" ? "hoornsfilm" :
+        item.id === "impacthorizontaal" ? "impactfilm" :
+        item.id === "klarenettenhorizontaal" ? "klarenettenfilm" :
+        item.id === "lowfrequencyhorizontaal" ? "lowfrequencyfilm" :
+        item.id === "saxhorizontaal" ? "saxfilm" :
+        item.id === "trumpetshorizontaal" ? "trumpetsfilm" :
+        (item.id + "film");
+
+      openModal({ ...item, uniqueKey, videoNameOverride });
+    });
+
+    rowK.appendChild(wrap);
+  });
+
+  const rowO = $("#row-originals");
+  ORIGINALS.forEach(item => {
+    const uniqueKey = `originals:${item.id}`;
+    const videoNameOverride =
+      item.id === "hobos" ? "hobosfilm" :
+      item.id === "saxofoons" ? "saxofonenfilm" :
+      item.id === "hoornsharmonie" ? "hoornsharmoniefilm" :
+      item.id === "fluitenharmonie" ? "fluitenharmoniefilm" :
+      item.id === "klarinetten" ? "klarinettenfilm" :
+      item.id === "trompetten" ? "trompettenfilm" :
+      item.id === "trombones" ? "trombonesfilm" :
+      item.id === "eufoniums" ? "eufoniumsfilm" :
+      item.id === "bastubas" ? "bastubasfilm" :
+      item.id === "slagwerk" ? "slagwerkfilm" :
+      item.id === "dirigent" ? "dirigentfilm" :
+      (item.id + "film");
+
+    const { wrap } = makeMediaCard({
+      key: uniqueKey,
+      folder: "harmonie",
+      imageName: item.id,
+      videoName: videoNameOverride,
+      title: item.title,
+      tag: item.sub
+    }, "16/9");
+
+    wrap.classList.add("js-item-card");
+    wrap.setAttribute("data-search", `${item.title} ${item.sub} ${item.genre} ${item.cast} ${item.desc}`);
+    wrap.addEventListener("click", () => openModal({ ...item, uniqueKey, videoNameOverride }));
+
+    rowO.appendChild(wrap);
+  });
+
+  // ✅ Sponsors grid: tiles groter + correcte verhouding voor image/video (16:9)
+  const grid = $("#sponsorGrid");
+  SPONSORS.forEach(s => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "card text-left";
+
+    const mediaWrap = document.createElement("div");
+    // ✅ grotere, stabiele 16:9 blokken zodat afbeelding/video volledig past
+    mediaWrap.className = "media-wrap aspect-video w-full border border-white/10";
+
+    const imgEl = document.createElement("img");
+    imgEl.className = "media-img";
+    imgEl.alt = s.name;
+    imgEl.src = img("sponsors", s.id);
+
+    const vidEl = document.createElement("video");
+    vidEl.className = "media-vid";
+    applySoundToVideo(vidEl);
+    vidEl.playsInline = true;
+    vidEl.loop = true;
+    vidEl.preload = "metadata";
+    vidEl.src = vid("sponsors", s.video);
+
+    mediaWrap.appendChild(imgEl);
+    mediaWrap.appendChild(vidEl);
+
+    const label = document.createElement("div");
+    label.className = "mt-2 text-sm font-semibold text-gray-200";
+    label.textContent = s.name;
+
+    btn.appendChild(mediaWrap);
+    btn.appendChild(label);
+
+    let t;
+    btn.addEventListener("mouseenter", async () => {
+      clearTimeout(t);
+      t = setTimeout(async () => {
+        mediaWrap.classList.add("is-playing");
+        applySoundToVideo(vidEl);
+        try { await vidEl.play(); } catch(e) {}
+      }, 80);
+    });
+    btn.addEventListener("mouseleave", () => {
+      clearTimeout(t);
+      mediaWrap.classList.remove("is-playing");
+      try { vidEl.pause(); vidEl.currentTime = 0; } catch(e) {}
+    });
+
+    btn.addEventListener("click", () => {
+      openModal({
+        uniqueKey: `sponsor:${s.id}`,
+        id: s.id,
+        folder: "sponsors",
+        title: s.name,
+        tag: "Sponsor",
+        sub: "Dank voor de steun",
+        genre: "Sponsor",
+        cast: "—",
+        // ✅ sponsor-tekst i.p.v. "Sponsorvideo (intern gebruik)."
+        desc: (SPONSOR_TEXT[s.id] || "Dank voor de steun."),
+        videoNameOverride: s.video
+      });
+    });
+
+    grid.appendChild(btn);
+  });
+
+  setupCarouselNav($("#programma"));
+  setupCarouselNav($("#kaskrakers"));
+  setupCarouselNav($("#originals"));
+}
+
+function setupModal(){
+  $("#modalClose").addEventListener("click", closeModal);
+  $("#modalBackdrop").addEventListener("click", closeModal);
+
+  $("#modalPlay").addEventListener("click", async () => {
+    const v = $("#modalVideo");
+    applySoundToVideo(v);
+    try { await v.play(); } catch(e) {}
+  });
+
+  $("#modalList").addEventListener("click", () => {
+    if(!currentModalItem) return;
+    const key = currentModalItem.uniqueKey;
+    const list = toggleList(key);
+    const inList = list.includes(key);
+    $("#modalListTxt").textContent = inList ? "Verwijderen" : "Mijn lijst";
+    $("#modalList i").setAttribute("data-lucide", inList ? "check" : "plus");
+    lucide.createIcons();
+  });
+
+  window.addEventListener("keydown", (e) => {
+    if($("#modal").classList.contains("hidden")) return;
+    if(e.key === "Escape") closeModal();
+    if(e.key === "Enter") $("#modalPlay").click();
+  });
+}
+
+function setupSearch(){
+  const si = $("#searchInput");
+  const sim = $("#searchInputMobile");
+  const msb = $("#mobileSearchBtn");
+
+  function handle(v){
+    applySearchFilter(v);
+    if(si && si.value !== v) si.value = v;
+    if(sim && sim.value !== v) sim.value = v;
+  }
+
+  if(si) si.addEventListener("input", e => handle(e.target.value));
+  if(sim) sim.addEventListener("input", e => handle(e.target.value));
+
+  window.addEventListener("keydown", (e) => {
+    if((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k"){
+      e.preventDefault();
+      if(si){
+        si.focus();
+        si.select();
+      } else if(sim){
+        sim.focus();
+        sim.select();
+      }
+    }
+  });
+
+  if(msb){
+    msb.addEventListener("click", () => {
+      $("#mobileMenu").classList.remove("hidden");
+      $("#searchInputMobile")?.focus();
+    });
+  }
+}
+
+function openMyList(){
+  const list = loadList();
+  if(list.length === 0){
+    openModal({
+      uniqueKey: "system:list",
+      id: HERO.image,
+      folder: HERO.folder,
+      title: "Mijn lijst",
+      tag: "Beerstream",
+      sub: "Nog leeg",
+      genre: "—",
+      cast: "—",
+      desc: "Je hebt nog niets toegevoegd. Open een item en klik op ‘Mijn lijst’."
+    });
+    $("#modalVideo").src = "";
+    return;
+  }
+
+  const lines = list.map(x => "• " + x).join("\n");
+  openModal({
+    uniqueKey: "system:list",
+    id: HERO.image,
+    folder: HERO.folder,
+    title: "Mijn lijst",
+    tag: "Beerstream",
+    sub: `${list.length} items`,
+    genre: "—",
+    cast: "—",
+    desc: "Items in je lijst (opgeslagen op deze computer):\n\n" + lines
+  });
+  $("#modalVideo").src = "";
+}
+
+function setupMenu(){
+  $("#mobileMenuBtn").addEventListener("click", () => {
+    $("#mobileMenu").classList.toggle("hidden");
+  });
+
+  $("#openListBtn").addEventListener("click", openMyList);
+  $("#myListBtn")?.addEventListener("click", openMyList);
+  $("#myListBtnMobile")?.addEventListener("click", () => { openMyList(); $("#mobileMenu").classList.add("hidden"); });
+
+  $$("#mobileMenu a").forEach(a => a.addEventListener("click", () => $("#mobileMenu").classList.add("hidden")));
+}
+
+function init(){
+  $("#yearNow").textContent = new Date().getFullYear();
+  buildHero();
+  buildRows();
+  setupModal();
+  setupSearch();
+  setupMenu();
+
+  setSoundEnabled(soundEnabled);
+  document.getElementById("soundToggleBtn")?.addEventListener("click", () => {
+    setSoundEnabled(!soundEnabled);
+  });
+
+  setHeaderBg();
+  window.addEventListener("scroll", setHeaderBg);
+
+  lucide.createIcons();
+}
+
+document.addEventListener("DOMContentLoaded", init);
+</script>
+
+</body>
+</html>
